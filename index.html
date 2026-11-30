@@ -738,6 +738,85 @@
         gap: 0.65rem;
       }
 
+      /* Lead Modal Dialog */
+      .lead-dialog {
+        width: min(100% - 1.5rem, 560px);
+        max-height: 90dvh;
+        margin: auto;
+        padding: 0;
+        border: 1px solid var(--rule-strong);
+        background: var(--bg-page);
+        color: var(--ink-primary);
+        overflow-y: auto;
+      }
+      .lead-dialog::backdrop {
+        background: rgba(11, 12, 14, 0.72);
+        backdrop-filter: blur(3px);
+      }
+      .dialog-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.15rem 1.35rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      .dialog-head h3 {
+        font-size: 1.08rem;
+        font-weight: 700;
+      }
+      .dialog-close {
+        min-height: 36px;
+        padding: 0 0.75rem;
+        border: 1px solid var(--rule);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+      }
+      .dialog-close:hover {
+        border-color: var(--rule-strong);
+        color: var(--ink-primary);
+      }
+      .dialog-body {
+        padding: 1.35rem;
+        display: grid;
+        gap: 1rem;
+      }
+      .field-group {
+        display: grid;
+        gap: 0.4rem;
+      }
+      .field-label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+      }
+      .field-input,
+      .field-textarea {
+        width: 100%;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid var(--rule);
+        background: var(--bg-band);
+        color: var(--ink-primary);
+        font-family: inherit;
+        font-size: 0.9rem;
+        line-height: 1.45;
+      }
+      .field-textarea {
+        resize: vertical;
+        min-height: 106px;
+      }
+      .copy-status {
+        min-height: 1.25rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .dialog-hint {
+        font-size: 0.8rem;
+        color: var(--ink-muted);
+      }
+
       .footer {
         padding-block: 1.75rem;
         font-size: 0.84rem;
@@ -1039,7 +1118,7 @@
                 <div class="total-figure" id="calc-total">от 0 ₽</div>
                 <div class="total-meta" id="calc-summary">Отметьте зоны или услуги для расчёта</div>
               </div>
-              <a class="btn-solid btn-accent" id="calc-tg-btn" href="https://t.me/+79959669995" target="_blank" rel="noopener">Отправить расчёт в Telegram</a>
+              <button type="button" class="btn-solid btn-accent" id="open-lead-btn">Сформировать заявку</button>
             </div>
           </div>
         </div>
@@ -1313,6 +1392,34 @@
     </section>
   </main>
 
+  <dialog id="lead-dialog" class="lead-dialog" closedby="any" aria-labelledby="lead-dialog-title">
+    <div class="dialog-head">
+      <h3 id="lead-dialog-title">Заявка для студии ПроБлеск</h3>
+      <form method="dialog">
+        <button type="submit" class="dialog-close">Закрыть</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <div class="field-group">
+        <label class="field-label" for="car-model">Марка и модель автомобиля (по желанию)</label>
+        <input class="field-input" id="car-model" type="text" placeholder="Например: Kia Rio, 2020" autocomplete="off">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="lead-preview">Готовый текст заявки</label>
+        <textarea class="field-textarea" id="lead-preview" readonly rows="4"></textarea>
+      </div>
+      <div class="copy-status" id="copy-status" aria-live="polite"></div>
+      <div class="btn-row">
+        <button type="button" class="btn-solid btn-accent" id="copy-and-tg">Скопировать и открыть Telegram</button>
+        <a class="btn-outline" id="lead-wa-link" href="https://wa.me/79959669995" target="_blank" rel="noopener">Отправить в WhatsApp</a>
+        <button type="button" class="btn-outline" id="copy-only">Скопировать текст</button>
+      </div>
+      <p class="dialog-hint">
+        Telegram не позволяет автоподставлять текст по номеру телефона без @ника, поэтому при нажатии текст сразу копируется в буфер — в чате останется только нажать «Вставить». В WhatsApp текст подставляется автоматически.
+      </p>
+    </div>
+  </dialog>
+
   <footer class="footer">
     <div class="wrap footer-inner">
       <span>Детейлинг-студия «ПроБлеск» · Самара, ул. Лейтенанта Шмидта, 21Б</span>
@@ -1375,17 +1482,26 @@
       });
     });
 
-    // Interactive car diagram + calculator
+    // Interactive car diagram + calculator + lead dialog
     const classButtons = document.querySelectorAll('.class-btn');
     const checkboxes = document.querySelectorAll('#calc-checks input[type="checkbox"]');
     const zoneEls = document.querySelectorAll('.car-zone');
     const zoneChips = document.querySelectorAll('.zone-chip');
     const totalEl = document.getElementById('calc-total');
     const summaryEl = document.getElementById('calc-summary');
-    const tgBtn = document.getElementById('calc-tg-btn');
+    const openLeadBtn = document.getElementById('open-lead-btn');
+    const leadDialog = document.getElementById('lead-dialog');
+    const carModelInput = document.getElementById('car-model');
+    const leadPreview = document.getElementById('lead-preview');
+    const copyStatus = document.getElementById('copy-status');
+    const copyAndTgBtn = document.getElementById('copy-and-tg');
+    const copyOnlyBtn = document.getElementById('copy-only');
+    const leadWaLink = document.getElementById('lead-wa-link');
 
     let mult = 1;
     let carLabel = 'Седан / Хэтчбек';
+    let lastTotal = 0;
+    let lastItems = [];
 
     function syncVisualZones() {
       const activeZones = new Set();
@@ -1402,6 +1518,21 @@
       });
     }
 
+    function buildLeadMessage() {
+      const model = carModelInput.value.trim();
+      const autoText = model ? `${carLabel} (${model})` : carLabel;
+      if (lastItems.length === 0) {
+        return `Здравствуйте! Интересует расчёт стоимости услуг для ${autoText} в студии ПроБлеск.`;
+      }
+      return `Здравствуйте! Нужен расчёт для ${autoText}:\n• ${lastItems.join('\n• ')}\nПредварительно по калькулятору: от ${lastTotal.toLocaleString('ru-RU')} ₽.`;
+    }
+
+    function syncDialogContent() {
+      const msg = buildLeadMessage();
+      leadPreview.value = msg;
+      leadWaLink.href = `https://wa.me/79959669995?text=${encodeURIComponent(msg)}`;
+    }
+
     function updateCalculator() {
       let sum = 0;
       const items = [];
@@ -1411,21 +1542,62 @@
           items.push(box.dataset.name);
         }
       });
-      const total = Math.round((sum * mult) / 100) * 100;
-      totalEl.textContent = total > 0 ? `от ${total.toLocaleString('ru-RU')} ₽` : 'от 0 ₽';
+      lastItems = items;
+      lastTotal = Math.round((sum * mult) / 100) * 100;
+      totalEl.textContent = lastTotal > 0 ? `от ${lastTotal.toLocaleString('ru-RU')} ₽` : 'от 0 ₽';
 
       if (items.length === 0) {
         summaryEl.textContent = 'Отметьте зоны или услуги для расчёта';
-        tgBtn.href = 'https://t.me/+79959669995';
       } else {
         summaryEl.textContent = `${carLabel}: ${items.join(', ')}`;
-        const msg = encodeURIComponent(
-          `Здравствуйте! Нужен расчёт для ${carLabel}: ${items.join(', ')}. Предварительно от ${total} ₽.`
-        );
-        tgBtn.href = `https://t.me/+79959669995?text=${msg}`;
       }
       syncVisualZones();
+      if (leadDialog.open) {
+        syncDialogContent();
+      }
     }
+
+    async function copyLeadText() {
+      const text = leadPreview.value;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyStatus.textContent = 'Текст заявки скопирован — нажмите «Вставить» в чате Telegram.';
+        return true;
+      } catch (_) {
+        leadPreview.select();
+        try {
+          document.execCommand('copy');
+          copyStatus.textContent = 'Текст заявки скопирован — нажмите «Вставить» в чате Telegram.';
+          return true;
+        } catch (__) {
+          copyStatus.textContent = 'Выделите и скопируйте текст из поля выше вручную.';
+          return false;
+        }
+      }
+    }
+
+    openLeadBtn.addEventListener('click', () => {
+      copyStatus.textContent = '';
+      syncDialogContent();
+      leadDialog.showModal();
+    });
+
+    carModelInput.addEventListener('input', syncDialogContent);
+
+    copyOnlyBtn.addEventListener('click', () => {
+      copyLeadText();
+    });
+
+    copyAndTgBtn.addEventListener('click', async () => {
+      await copyLeadText();
+      window.open('https://t.me/+79959669995', '_blank', 'noopener');
+    });
+
+    leadDialog.addEventListener('click', (e) => {
+      if (e.target === leadDialog) {
+        leadDialog.close();
+      }
+    });
 
     function toggleZone(zone) {
       const matching = Array.from(checkboxes).filter((b) => b.dataset.zone === zone);
